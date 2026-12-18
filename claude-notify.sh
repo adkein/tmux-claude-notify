@@ -41,6 +41,9 @@ if [[ -n "$TMUX_PANE" ]] && command -v tmux >/dev/null; then
   # The pane id (e.g. %17) survives window renames and renumbering
   tmux_bin=$(command -v tmux)
   on_click=(-execute "$tmux_bin switch-client -t $TMUX_PANE \\; select-window -t $TMUX_PANE \\; select-pane -t $TMUX_PANE")
+
+  # Visible = its window is the current one in an attached session, and no other pane is zoomed over it
+  pane_visible=$(tmux_info '#{&&:#{session_attached},#{&&:#{window_active},#{||:#{pane_active},#{!:#{window_zoomed_flag}}}}}')
 fi
 
 case "$event" in
@@ -55,6 +58,14 @@ esac
 
 # The hook inherits the bundle id of the terminal app that launched Claude Code (or the tmux server)
 terminal_app=${CLAUDE_NOTIFY_TERMINAL_APP:-${__CFBundleIdentifier:-com.apple.Terminal}}
+group="claude-${session:-$label}"
+
+# Already looking at the pane: sound only, and clear any notification it raised earlier
+if [[ $pane_visible == 1 && $(lsappinfo info -only bundleid "$(lsappinfo front)") == *"\"$terminal_app\""* ]]; then
+  terminal-notifier -remove "$group" >/dev/null 2>&1
+  afplay "/System/Library/Sounds/$sound.aiff" >/dev/null 2>&1 &
+  exit 0
+fi
 
 # -group: a session's newer notification replaces its older one instead of stacking
 terminal-notifier \
@@ -62,7 +73,7 @@ terminal-notifier \
   -subtitle "$label" \
   -message "${session_title:+$session_title: }$msg" \
   -sound "$sound" \
-  -group "claude-${session:-$label}" \
+  -group "$group" \
   -activate "$terminal_app" \
   "${on_click[@]}" \
   >/dev/null 2>&1

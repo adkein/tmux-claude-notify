@@ -12,6 +12,7 @@ When a session finishes responding or is waiting for a permission, you get a not
 - **Message:** the session's title (the one Claude Code shows, or that you set with `/rename`), then what happened: *Finished responding* or *Needs permission: Bash*.
 - **Click:** brings your terminal to the front and, inside tmux, switches to the session's window and pane.
 - **No pile-up:** each session keeps one notification. A newer one replaces the older.
+- **Quiet when you're watching:** inside tmux, if your terminal is the frontmost app and the session's pane is on screen, you only hear the sound, and any earlier notification from that session is cleared.
 - **Sounds:** one for "finished" and another for "needs permission", configurable.
 
 It works without tmux too. You just get the folder and branch, and a click brings the terminal forward.
@@ -116,6 +117,7 @@ Claude Code runs the hook with a JSON payload on stdin (`cwd`, `session_id`, `ho
 
 - macOS only.
 - With several tmux clients attached, a click switches the one used most recently.
+- "Pane on screen" is what tmux knows. If the tmux client runs in a terminal tab or window that's behind another, the hook still treats the pane as visible and only plays the sound.
 - A click brings forward the terminal *app*. If you have several windows of it, macOS decides which comes to the front.
 
 ## Uninstall
