@@ -1,0 +1,131 @@
+# claude-code-notify
+
+macOS desktop notifications for [Claude Code](https://claude.com/claude-code) that tell you **which** session needs you, and take you there when you click.
+
+When a session finishes responding or is waiting for a permission, you get a notification like:
+
+> **Claude Code**
+> api · my-project (fix-login-bug)
+> Fix login redirect loop: Finished responding
+
+- **Subtitle:** the tmux window, the project folder, and the git branch.
+- **Message:** the session's title (the one Claude Code shows, or that you set with `/rename`), then what happened: *Finished responding* or *Needs permission: Bash*.
+- **Click:** brings your terminal to the front and, inside tmux, switches to the session's window and pane.
+- **No pile-up:** each session keeps one notification. A newer one replaces the older.
+- **Sounds:** one for "finished" and another for "needs permission", configurable.
+
+It works without tmux too. You just get the folder and branch, and a click brings the terminal forward.
+
+## Requirements
+
+- macOS
+- [Homebrew](https://brew.sh) packages:
+  ```sh
+  brew install jq terminal-notifier
+  ```
+- Optional: [tmux](https://github.com/tmux/tmux), for the window name, the session title, and click-to-focus the pane.
+
+## Install
+
+```sh
+git clone https://github.com/adkein/claude-code-notify.git
+cd claude-code-notify
+./install.sh
+```
+
+The installer:
+1. copies `claude-notify.sh` to `~/.claude/hooks/`,
+2. adds it to the `Stop` and `PermissionRequest` hooks in `~/.claude/settings.json`, keeping any hooks you already have and backing the file up first,
+3. sends a test notification.
+
+It's safe to re-run. Claude Code picks up settings changes without a restart.
+
+The first time, macOS may hold notifications back until you allow them for **terminal-notifier** in **System Settings → Notifications**. Banners or alerts both work. Pick **Alerts** if you want them to stay until you click.
+
+If you already have a hook that plays a sound on `Stop` (e.g. `afplay ...`), remove it, or you'll hear both.
+
+### Manual install
+
+Copy the script:
+
+```sh
+mkdir -p ~/.claude/hooks
+install -m 755 claude-notify.sh ~/.claude/hooks/claude-notify.sh
+```
+
+Then add the hooks to `~/.claude/settings.json`, merging with any `hooks` you already have:
+
+```json
+{
+  "hooks": {
+    "Stop": [
+      { "hooks": [{ "type": "command", "command": "~/.claude/hooks/claude-notify.sh" }] }
+    ],
+    "PermissionRequest": [
+      { "hooks": [{ "type": "command", "command": "~/.claude/hooks/claude-notify.sh" }] }
+    ]
+  }
+}
+```
+
+## Configuration
+
+Set these environment variables in the `env` block of `~/.claude/settings.json`. Hooks inherit Claude Code's environment.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `CLAUDE_NOTIFY_STOP_SOUND` | `Basso` | Sound when a session finishes responding |
+| `CLAUDE_NOTIFY_PERMISSION_SOUND` | `Morse` | Sound when a session waits for permission |
+| `CLAUDE_NOTIFY_TERMINAL_APP` | the app that launched Claude Code | Bundle id of the app a click brings forward, e.g. `com.googlecode.iterm2` |
+
+Sound names are the files in `/System/Library/Sounds` without the extension: Basso, Blow, Bottle, Frog, Funk, Glass, Hero, Morse, Ping, Pop, Purr, Sosumi, Submarine, Tink.
+
+```json
+{
+  "env": {
+    "CLAUDE_NOTIFY_STOP_SOUND": "Glass"
+  }
+}
+```
+
+### tmux tips
+
+- **Name your windows** (`prefix ,` or `tmux rename-window api`). A window tmux named on its own is named after the `claude` binary, which is just a version number. For those the notification shows `session:index` (e.g. `work:3`) instead.
+- **The session title** comes from the pane title, which Claude Code sets. tmux lets programs set it by default (`allow-set-title on`). If titles are missing, check you haven't turned that off.
+
+## Test it
+
+Pipe a sample hook payload into the script:
+
+```sh
+echo '{"hook_event_name":"Stop","cwd":"'"$PWD"'","session_id":"test"}' | ~/.claude/hooks/claude-notify.sh
+echo '{"hook_event_name":"PermissionRequest","tool_name":"Bash","cwd":"'"$PWD"'","session_id":"test"}' | ~/.claude/hooks/claude-notify.sh
+```
+
+Run it inside tmux to see the window and title. Switch to another window before clicking, to see click-to-focus.
+
+## How it works
+
+Claude Code runs the hook with a JSON payload on stdin (`cwd`, `session_id`, `hook_event_name`, and for permissions `tool_name`). The script:
+
+- takes the folder and branch from `cwd`,
+- asks tmux, through the `TMUX_PANE` variable the hook inherits, for the window name and the pane title,
+- calls `terminal-notifier` with `-activate <terminal app>` and, inside tmux, `-execute "tmux switch-client -t %N \; select-window -t %N \; select-pane -t %N"`. The pane id (`%N`) stays valid when windows are renamed or renumbered.
+
+## Limitations
+
+- macOS only.
+- With several tmux clients attached, a click switches the one used most recently.
+- A click brings forward the terminal *app*. If you have several windows of it, macOS decides which comes to the front.
+
+## Uninstall
+
+Remove the two `claude-notify.sh` entries from the `hooks` in `~/.claude/settings.json`, then:
+
+```sh
+rm ~/.claude/hooks/claude-notify.sh
+```
+
+## License
+
+[MIT](LICENSE)
