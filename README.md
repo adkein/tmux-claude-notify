@@ -1,6 +1,6 @@
-# claude-code-notify
+# tmux-claude-notify
 
-macOS desktop notifications for [Claude Code](https://claude.com/claude-code) that tell you **which** session needs you, and take you there when you click.
+macOS desktop notifications for [Claude Code](https://claude.com/claude-code) sessions running in tmux. They tell you **which** session needs you, and take you to its pane when you click.
 
 When a session finishes responding or is waiting for a permission, you get a notification like:
 
@@ -10,14 +10,16 @@ When a session finishes responding or is waiting for a permission, you get a not
 
 - **Subtitle:** the tmux window, the project folder, and the git branch.
 - **Message:** the session's title (the one Claude Code shows, or that you set with `/rename`), then what happened: *Finished responding* or *Needs permission: Bash*.
-- **Click:** brings your terminal to the front and, inside tmux, switches to the session's window and pane.
+- **Click:** brings your terminal to the front and switches tmux to the session's window and pane.
 - **No pile-up:** each session keeps one notification. A newer one replaces the older.
-- **Quiet when you're watching:** inside tmux, if your terminal is the frontmost app and the session's pane is on screen, you only hear the sound, and any earlier notification from that session is cleared.
+- **Quiet when you're watching:** if your terminal is the frontmost app and the session's pane is on screen, you only hear the sound, and any earlier notification from that session is cleared.
 - **Sounds:** one for "finished" and another for "needs permission", configurable.
 
-It works without tmux too. You just get the folder and branch, and a click brings the terminal forward.
+**Not using tmux?** The hook still runs, but you only get the folder and branch, and a click brings the terminal app forward rather than the session's window or tab. Claude Code's built-in notifications are likely a better fit: set `preferredNotifChannel` in your Claude Code settings (for example to iTerm2, Kitty or Ghostty), so the notification comes from your terminal itself.
 
-To see all your sessions at once, not just the one that needs you, try the companion [claude-code-sessions](https://github.com/adkein/claude-code-sessions): a tmux popup listing every running session with its state, and a keypress to jump to one.
+This is a Claude Code hook, not a tmux plugin, so it installs with `./install.sh` rather than TPM.
+
+To see all your sessions at once, not just the one that needs you, try the companion [tmux-claude-sessions](https://github.com/adkein/tmux-claude-sessions): a tmux popup listing every running session with its state, and a keypress to jump to one.
 
 ## Requirements
 
@@ -26,13 +28,13 @@ To see all your sessions at once, not just the one that needs you, try the compa
   ```sh
   brew install jq terminal-notifier
   ```
-- Optional: [tmux](https://github.com/tmux/tmux), for the window name, the session title, and click-to-focus the pane.
+- [tmux](https://github.com/tmux/tmux), for the window name, the session title, click-to-focus, and staying quiet when you're watching
 
 ## Install
 
 ```sh
-git clone https://github.com/adkein/claude-code-notify.git
-cd claude-code-notify
+git clone https://github.com/adkein/tmux-claude-notify.git
+cd tmux-claude-notify
 ./install.sh
 ```
 

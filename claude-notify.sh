@@ -1,7 +1,7 @@
 #!/bin/bash
 # Claude Code hook (Stop, PermissionRequest): a macOS notification that names the session.
 # Clicking it brings the terminal forward and, inside tmux, focuses the session's pane.
-# https://github.com/adkein/claude-code-notify
+# https://github.com/adkein/tmux-claude-notify
 
 # Hooks may run with a minimal PATH, so add Homebrew's locations (Apple silicon, Intel)
 PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
