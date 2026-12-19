@@ -17,6 +17,8 @@ When a session finishes responding or is waiting for a permission, you get a not
 
 It works without tmux too. You just get the folder and branch, and a click brings the terminal forward.
 
+To see all your sessions at once, not just the one that needs you, try the companion [claude-code-sessions](https://github.com/adkein/claude-code-sessions): a tmux popup listing every running session with its state, and a keypress to jump to one.
+
 ## Requirements
 
 - macOS
