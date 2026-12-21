@@ -60,8 +60,12 @@ esac
 terminal_app=${CLAUDE_NOTIFY_TERMINAL_APP:-${__CFBundleIdentifier:-com.apple.Terminal}}
 group="claude-${session:-$label}"
 
+# Some macOS versions (seen on 14.7) print the front app's ASN with its low half in hex but no 0x
+# (ASN:0x0-12012:), then read that half back as decimal, so the lookup finds nothing. Add the 0x.
+front_asn=$(lsappinfo front | sed -E 's/^(ASN:0x[0-9a-fA-F]+-)([0-9a-fA-F]+:)$/\10x\2/')
+
 # Already looking at the pane: sound only, and clear any notification it raised earlier
-if [[ $pane_visible == 1 && $(lsappinfo info -only bundleid "$(lsappinfo front)") == *"\"$terminal_app\""* ]]; then
+if [[ $pane_visible == 1 && $(lsappinfo info -only bundleid "$front_asn") == *"\"$terminal_app\""* ]]; then
   terminal-notifier -remove "$group" >/dev/null 2>&1
   afplay "/System/Library/Sounds/$sound.aiff" >/dev/null 2>&1 &
   exit 0
