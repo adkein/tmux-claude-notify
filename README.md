@@ -73,6 +73,31 @@ Then add the hooks to `~/.claude/settings.json`, merging with any `hooks` you al
 }
 ```
 
+## Docker sandboxes
+
+If you run Claude Code in [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/) (`sbx run claude`, or `sbx exec -it <sandbox> claude`), hooks run inside the sandbox's Linux VM. There's no `terminal-notifier` or tmux in there. Install the bridge instead:
+
+```sh
+./install.sh --sbx
+```
+
+You get the same notifications, click-to-focus included, however many sessions share a sandbox. The installer:
+1. copies `claude-notify.sh`, `claude-notify-bridge.py` and `claude-notify-sandbox.sh` to `~/.claude/hooks/`,
+2. starts the bridge as a LaunchAgent (`io.github.adkein.claude-notify-bridge`), listening on `127.0.0.1:7381`,
+3. adds a sandbox network policy rule that lets sandboxes POST to the bridge, and nothing else: `sbx policy allow network localhost:7381 --method POST --path /notify`,
+4. sends a test notification through the bridge.
+
+The bridge keeps the hook installed in every running `claude` sandbox, existing and new. Every 15 seconds it checks for sandboxes it hasn't set up yet, and re-checks each one every 10 minutes. For each, it copies `claude-notify-sandbox.sh` into the sandbox's `~/.claude/hooks/` and adds it to the `Stop` and `PermissionRequest` hooks in the sandbox's `~/.claude/settings.json`, next to the kit's own hooks. Your Mac's `~/.claude/settings.json` is left alone. Use both modes if you run Claude Code both ways.
+
+How the bridge finds the pane: the hook writes an invisible OSC 7 escape sequence (a terminal's "current directory" report), carrying a one-off random token, to its session's terminal. `sbx` carries it to the tmux pane showing the session, and tmux stores it as that pane's `#{pane_path}`. The hook POSTs the event with the token, and the bridge looks for the pane holding it. The workspace is mounted at the same path as on your Mac, so the folder and branch still work. A `cwd` from outside the mounted workspace is replaced by the sandbox's name, so the bridge never runs git in a directory the sandbox picked.
+
+Notes:
+- Sandboxes run Claude with `--dangerously-skip-permissions`, so you'll mostly see *Finished responding*.
+- A pane's `#{pane_path}` keeps the last token until something else sets it. tmux's usual "same directory" setting, `#{pane_current_path}`, is a different value and isn't affected.
+- Not in tmux? The token goes to your terminal app, which may record it as the session's current directory. You still get notifications, but without click-to-focus.
+- If a session's terminal can't carry the token, pass the pane in instead: `sbx exec -it -e TMUX_PANE <sandbox> claude`.
+- Set `CLAUDE_NOTIFY_BRIDGE_PORT` before installing to use another port. The bridge's errors go to `~/Library/Logs/claude-notify-bridge.log`.
+
 ## Configuration
 
 Set these environment variables in the `env` block of `~/.claude/settings.json`. Hooks inherit Claude Code's environment.
@@ -131,6 +156,17 @@ Remove the two `claude-notify.sh` entries from the `hooks` in `~/.claude/setting
 ```sh
 rm ~/.claude/hooks/claude-notify.sh
 ```
+
+For the Docker Sandboxes bridge, stop it first, or it puts the hooks back. Then remove the hooks from every running sandbox, and the files:
+
+```sh
+launchctl bootout gui/$(id -u)/io.github.adkein.claude-notify-bridge
+python3 ~/.claude/hooks/claude-notify-bridge.py --remove-hooks
+rm ~/Library/LaunchAgents/io.github.adkein.claude-notify-bridge.plist \
+   ~/.claude/hooks/claude-notify-bridge.py ~/.claude/hooks/claude-notify-sandbox.sh
+```
+
+Finally, remove the network rule: find its id in `sbx policy inspect local-policy` (the `localhost:7381` POST `/notify` row), then run `sbx policy rm network --id <id>`.
 
 ## License
 
